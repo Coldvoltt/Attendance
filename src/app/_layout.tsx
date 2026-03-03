@@ -4,23 +4,32 @@ import { StatusBar } from 'expo-status-bar';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { GradientBackground } from '../components/GradientBackground';
 import { initDB } from '../services/SessionService';
-import { loadModel } from '../services/EmbeddingService';
+import { loadModel, getModelError } from '../services/EmbeddingService';
 import { colors, typography, spacing } from '../theme';
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [modelWarning, setModelWarning] = useState<string | null>(null);
 
   useEffect(() => {
     async function init() {
       try {
         await initDB();
-        await loadModel();
-        setReady(true);
       } catch (e) {
-        console.error('Initialization error:', e);
-        setError(e instanceof Error ? e.message : 'Failed to initialize');
+        console.error('DB init error:', e);
+        setError(e instanceof Error ? e.message : 'Failed to initialize database');
+        return;
       }
+
+      try {
+        await loadModel();
+      } catch (e) {
+        console.warn('ONNX model load failed (app will work without face embedding):', e);
+        setModelWarning(e instanceof Error ? e.message : 'ONNX model unavailable');
+      }
+
+      setReady(true);
     }
     init();
   }, []);
@@ -42,7 +51,7 @@ export default function RootLayout() {
       <GradientBackground>
         <View style={styles.center}>
           <ActivityIndicator size="large" color={colors.accent.primary} />
-          <Text style={styles.loadingText}>Loading model...</Text>
+          <Text style={styles.loadingText}>Loading...</Text>
         </View>
         <StatusBar style="light" />
       </GradientBackground>

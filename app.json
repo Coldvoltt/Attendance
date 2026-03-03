@@ -55,7 +55,8 @@
             "minSdkVersion": 26
           }
         }
-      ]
+      ],
+      "onnxruntime-react-native"
     ],
     "extra": {
       "router": {

@@ -1,12 +1,27 @@
-import { InferenceSession, Tensor } from 'onnxruntime-react-native';
 import { Asset } from 'expo-asset';
 import { EMBEDDING_DIM, MODEL_INPUT_SIZE } from '../types';
 import { normalizeEmbedding } from '../utils/math';
 
-let session: InferenceSession | null = null;
+// Lazy-load onnxruntime to avoid crash if native binding isn't ready at import time
+let ort: typeof import('onnxruntime-react-native') | null = null;
+let session: any = null;
+let modelError: string | null = null;
+
+async function getOrt() {
+  if (ort) return ort;
+  try {
+    ort = require('onnxruntime-react-native');
+    return ort;
+  } catch (e) {
+    modelError = e instanceof Error ? e.message : 'Failed to load ONNX runtime';
+    throw e;
+  }
+}
 
 export async function loadModel(): Promise<void> {
   if (session) return;
+
+  const runtime = await getOrt();
 
   const asset = Asset.fromModule(require('../../assets/models/mobilefacenet.onnx'));
   await asset.downloadAsync();
@@ -15,11 +30,15 @@ export async function loadModel(): Promise<void> {
     throw new Error('Failed to download ONNX model');
   }
 
-  session = await InferenceSession.create(asset.localUri);
+  session = await runtime.InferenceSession.create(asset.localUri);
 }
 
 export function isModelLoaded(): boolean {
   return session !== null;
+}
+
+export function getModelError(): string | null {
+  return modelError;
 }
 
 export function preprocessFacePixels(
@@ -27,7 +46,6 @@ export function preprocessFacePixels(
   srcWidth: number,
   srcHeight: number
 ): Float32Array {
-  // Resize to MODEL_INPUT_SIZE x MODEL_INPUT_SIZE and normalize to [-1, 1]
   const size = MODEL_INPUT_SIZE;
   const result = new Float32Array(3 * size * size);
 
@@ -38,13 +56,12 @@ export function preprocessFacePixels(
     for (let x = 0; x < size; x++) {
       const srcX = Math.min(Math.floor(x * scaleX), srcWidth - 1);
       const srcY = Math.min(Math.floor(y * scaleY), srcHeight - 1);
-      const srcIdx = (srcY * srcWidth + srcX) * 4; // RGBA
+      const srcIdx = (srcY * srcWidth + srcX) * 4;
 
-      // NCHW format: channel-first, normalized to [-1, 1]
       const pixelIdx = y * size + x;
-      result[0 * size * size + pixelIdx] = (pixels[srcIdx] / 255.0 - 0.5) / 0.5;     // R
-      result[1 * size * size + pixelIdx] = (pixels[srcIdx + 1] / 255.0 - 0.5) / 0.5; // G
-      result[2 * size * size + pixelIdx] = (pixels[srcIdx + 2] / 255.0 - 0.5) / 0.5; // B
+      result[0 * size * size + pixelIdx] = (pixels[srcIdx] / 255.0 - 0.5) / 0.5;
+      result[1 * size * size + pixelIdx] = (pixels[srcIdx + 1] / 255.0 - 0.5) / 0.5;
+      result[2 * size * size + pixelIdx] = (pixels[srcIdx + 2] / 255.0 - 0.5) / 0.5;
     }
   }
 
@@ -54,13 +71,13 @@ export function preprocessFacePixels(
 export async function generateEmbedding(
   preprocessedInput: Float32Array
 ): Promise<Float32Array> {
-  if (!session) {
+  if (!session || !ort) {
     throw new Error('Model not loaded. Call loadModel() first.');
   }
 
-  const inputTensor = new Tensor('float32', preprocessedInput, [1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE]);
+  const inputTensor = new ort.Tensor('float32', preprocessedInput, [1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE]);
 
-  const feeds: Record<string, Tensor> = {};
+  const feeds: Record<string, any> = {};
   const inputName = session.inputNames[0];
   feeds[inputName] = inputTensor;
 
