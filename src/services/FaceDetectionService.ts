@@ -18,8 +18,21 @@ export function filterQualityFaces(
       return false;
     }
 
+    // Require facial landmarks (eyes + nose) — objects detected as faces
+    // won't have identifiable landmark positions
+    if (!face.hasLandmarks) {
+      return false;
+    }
+
     return true;
   });
+}
+
+export function computeFaceQualityScore(face: DetectedFace, config: PipelineConfig): number {
+  const sizeScore = Math.min(1, Math.max(face.bounds.width, face.bounds.height) / (config.minFaceSize * 2));
+  const yawScore = Math.max(0, 1 - Math.abs(face.yawAngle) / config.maxYawAngle);
+  const rollScore = Math.max(0, 1 - Math.abs(face.rollAngle) / config.maxRollAngle);
+  return (sizeScore + yawScore + rollScore) / 3;
 }
 
 export function computeGarmentRegion(faceBounds: BoundingBox, frameWidth: number, frameHeight: number): BoundingBox {

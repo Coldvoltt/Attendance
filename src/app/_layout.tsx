@@ -4,14 +4,11 @@ import { StatusBar } from 'expo-status-bar';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { GradientBackground } from '../components/GradientBackground';
 import { initDB } from '../services/SessionService';
-import { loadModel, getModelError } from '../services/EmbeddingService';
 import { colors, typography, spacing } from '../theme';
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [modelWarning, setModelWarning] = useState<string | null>(null);
-
   useEffect(() => {
     async function init() {
       try {
@@ -20,13 +17,6 @@ export default function RootLayout() {
         console.error('DB init error:', e);
         setError(e instanceof Error ? e.message : 'Failed to initialize database');
         return;
-      }
-
-      try {
-        await loadModel();
-      } catch (e) {
-        console.warn('ONNX model load failed (app will work without face embedding):', e);
-        setModelWarning(e instanceof Error ? e.message : 'ONNX model unavailable');
       }
 
       setReady(true);

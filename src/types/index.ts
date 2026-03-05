@@ -10,9 +10,11 @@ export interface DetectedFace {
   rollAngle: number;
   yawAngle: number;
   pitchAngle: number;
+  trackingId?: number;
   smilingProbability?: number;
   leftEyeOpenProbability?: number;
   rightEyeOpenProbability?: number;
+  hasLandmarks?: boolean;
 }
 
 export interface HSLColor {
@@ -76,3 +78,29 @@ export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
 
 export const EMBEDDING_DIM = 512;
 export const MODEL_INPUT_SIZE = 112;
+
+// Face tracking state machine
+export type FaceTrackState = 'analyzing' | 'counted' | 'recognized';
+
+export interface ActiveTrackedFace {
+  id: string;
+  mlKitTrackingId?: number;
+  cx: number;
+  cy: number;
+  size: number;
+  firstSeen: number;
+  lastSeen: number;
+  frameCount: number;
+  state: FaceTrackState;
+  stateChangedAt: number;
+}
+
+export interface FaceDisplayInfo {
+  state: FaceTrackState;
+}
+
+// Position-based tracking constants
+export const CONFIRMATION_FRAME_THRESHOLD = 8;
+export const COUNTED_DISPLAY_DURATION_MS = 2000;
+export const FACE_STALE_TIMEOUT_MS = 3000;
+export const POSITION_MATCH_THRESHOLD_RATIO = 0.20;

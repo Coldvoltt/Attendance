@@ -10,7 +10,11 @@ let modelError: string | null = null;
 async function getOrt() {
   if (ort) return ort;
   try {
-    ort = require('onnxruntime-react-native');
+    const mod = require('onnxruntime-react-native');
+    if (!mod || !mod.InferenceSession) {
+      throw new Error('ONNX native module not available — app needs a dev build with onnxruntime-react-native linked');
+    }
+    ort = mod;
     return ort;
   } catch (e) {
     modelError = e instanceof Error ? e.message : 'Failed to load ONNX runtime';
@@ -30,7 +34,7 @@ export async function loadModel(): Promise<void> {
     throw new Error('Failed to download ONNX model');
   }
 
-  session = await runtime.InferenceSession.create(asset.localUri);
+  session = await runtime!.InferenceSession.create(asset.localUri);
 }
 
 export function isModelLoaded(): boolean {

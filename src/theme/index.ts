@@ -26,6 +26,9 @@ export const colors = {
   overlay: {
     faceBox: '#7c5cfc',
     faceBoxNew: '#4cefa0',
+    faceAnalyzing: '#fcbc5c',
+    faceCounted: '#4cefa0',
+    faceRecognized: '#fc5c5c',
   },
 };
 
