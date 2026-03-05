@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Camera, useFrameProcessor } from 'react-native-vision-camera';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useRunOnJS } from 'react-native-worklets-core';
@@ -31,6 +31,7 @@ function formatTimer(seconds: number): string {
 
 export default function CameraScreen() {
   const router = useRouter();
+  const { sessionId: resumeSessionId } = useLocalSearchParams<{ sessionId?: string }>();
   const { hasPermission, device } = useCamera();
   const cameraRef = useRef<Camera>(null);
   const faceDetector = useFaceDetector({
@@ -56,35 +57,51 @@ export default function CameraScreen() {
   const countRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Start session on mount
-  useEffect(() => {
-    const id = uuid();
-    const now = Date.now();
-    sessionIdRef.current = id;
-    sessionStartRef.current = now;
-    countRef.current = 0;
+  const prevDurationRef = useRef(0);
 
-    SessionService.createSession({
-      id,
-      date: new Date(now).toISOString(),
-      uniqueCount: 0,
-      durationSeconds: 0,
-      createdAt: now,
-    }).catch(console.error);
+  // Start or resume session on mount
+  useEffect(() => {
+    const now = Date.now();
+    sessionStartRef.current = now;
+
+    if (resumeSessionId) {
+      // Resume existing session — load previous count and duration
+      sessionIdRef.current = resumeSessionId;
+      SessionService.getSession(resumeSessionId).then((session) => {
+        if (session) {
+          countRef.current = session.uniqueCount;
+          prevDurationRef.current = session.durationSeconds;
+          setCount(session.uniqueCount);
+        }
+      }).catch(console.error);
+    } else {
+      // New session
+      const id = uuid();
+      sessionIdRef.current = id;
+      countRef.current = 0;
+
+      SessionService.createSession({
+        id,
+        date: new Date(now).toISOString(),
+        uniqueCount: 0,
+        durationSeconds: 0,
+        createdAt: now,
+      }).catch(console.error);
+    }
 
     timerRef.current = setInterval(() => {
-      setElapsedSeconds((Date.now() - now) / 1000);
+      setElapsedSeconds(prevDurationRef.current + (Date.now() - now) / 1000);
     }, 1000);
 
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, []);
+  }, [resumeSessionId]);
 
   const stopSession = useCallback(async () => {
     if (timerRef.current) clearInterval(timerRef.current);
 
-    const duration = (Date.now() - sessionStartRef.current) / 1000;
+    const duration = prevDurationRef.current + (Date.now() - sessionStartRef.current) / 1000;
     const sid = sessionIdRef.current;
 
     if (sid) {

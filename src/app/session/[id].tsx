@@ -158,6 +158,14 @@ export default function SessionDetailScreen() {
           </View>
         )}
 
+        {/* Resume button */}
+        <TouchableOpacity
+          onPress={() => router.replace(`/camera?sessionId=${id}`)}
+          style={styles.resumeButton}
+        >
+          <Text style={styles.resumeButtonText}>Resume Session</Text>
+        </TouchableOpacity>
+
         {/* Delete button */}
         <TouchableOpacity onPress={handleDelete} style={styles.deleteButton}>
           <Text style={styles.deleteButtonText}>Delete Session</Text>
@@ -273,6 +281,18 @@ const styles = StyleSheet.create({
   colorLabel: {
     ...typography.caption,
     color: colors.text.tertiary,
+  },
+  resumeButton: {
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.accent.primary,
+    marginBottom: spacing.md,
+  },
+  resumeButtonText: {
+    ...typography.body,
+    color: colors.text.primary,
+    fontWeight: '600',
   },
   deleteButton: {
     paddingVertical: spacing.md,
